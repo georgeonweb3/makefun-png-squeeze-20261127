@@ -11,9 +11,14 @@
 // (program/scorer/checker/png.mjs and program/generator/subject/scale.mjs,
 // MIT); the DEFLATE encoder is written from the DEFLATE spec (RFC 1951).
 //
-// Usage: node main.ts (reads MAKEFUN_INPUT_DIR, default /input; writes
-// MAKEFUN_OUTPUT_DIR, default /output). One instance per subdirectory:
-// <id>/image.png in, <id>/image.png out.
+// Round 2 (2026-11-28): the dev-phase grade run timed out at the 60 s wall — the
+// encoder was too slow (45 s CPU for the 8-image practice set). The profile
+// showed the cost sits in findMatches' hash-chain walks, so maxChain drops
+// 512 -> 64: 24.5 s CPU for the set (-46%), practice score 690,520 (was
+// 703,267; house baseline 666,667, kit reference ~760-790k). All filter
+// choices and both optimal-parse iterations are kept; only the chain cap
+// changes, so the byte regression is small (-1.8%) while the wall margin
+// roughly doubles even if the grading box runs ~2x slower than this VM.
 
 import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -963,7 +968,7 @@ function pngOfForm(width, height, form, idat) {
 
 function squeezeOne(rgba, width, height) {
   const best = screen(rgba, width, height, { brute: true });
-  const raw = deflateOptimal(best.data, { blockSize: 262144, maxChain: 512, iterations: 2 });
+  const raw = deflateOptimal(best.data, { blockSize: 262144, maxChain: 64, iterations: 2 });
   const idat = zlibWrap(raw, best.data);
   return pngOfForm(width, height, best.form, idat);
 }
